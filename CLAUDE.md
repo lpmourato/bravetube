@@ -1,15 +1,15 @@
 # CLAUDE.md: BraveTube
 
-YouTube client for Android TV, mainly the TCL 43P635. Goals are in `PLAN.md`, usage and build commands in `README.md`.
+YouTube client for Android TV, mainly the TCL 43P635. Goals are in `original-plan.md` (git-ignored, not in the repo), usage and build commands in `README.md`.
 
 ## Where things are
 
 | File | Role |
 |---|---|
 | `android/app/src/main/assets/shields.js` | Ad filter: patches `JSON.parse` and `Response.json` before YouTube's scripts run |
-| `android/app/src/main/assets/controls.js` | Reports playback to the app; `__bravetube` has toggle, seek, pause, menu |
+| `android/app/src/main/assets/controls.js` | Reports playback to the app; `__bravetube` has toggle, seek, pause, menu, settings, apply |
 | `android/.../MainActivity.kt` | WebView, all remote keys, errors, exit |
-| `lib/main.dart` | Control bar, loading and error screens. Display only, it never gets keys |
+| `lib/main.dart` | Control bar (icons only), gear menu, loading and error screens. It never gets keys: `MainActivity.kt` forwards them to the menu while it is open |
 
 ## Decisions
 
@@ -17,7 +17,14 @@ YouTube client for Android TV, mainly the TCL 43P635. Goals are in `PLAN.md`, us
 - **The WebView is a sibling below a transparent Flutter view, not a platform view.** Flutter is set INVISIBLE when it shows nothing, so video costs no extra drawing. `RenderMode.texture` is required for this.
 - **The user agent must not contain `; wv` or `Version/4.0`.**
 
+- **The gear menu is our own, not YouTube's.** Its panel cannot be opened reliably by script. `settings()` / `apply()` in `controls.js` use the player API (`getAvailableQualityData`, `setPlaybackQualityRange`, `setPlaybackRate`, `captionTracks`, `setOption('captions', 'track', ...)`).
+- **Accent is teal, never orange or red** (YouTube's own colors). It is `_accent` in `lib/main.dart` and the gradient in the icon and banner.
+
 ## How YouTube's TV page behaves (checked 2026-12-16)
+
+- It sets the whole interface size from `window.innerWidth` (`html font-size = innerWidth / 80`). That value was once seen at 1175 on a 960 px screen, which enlarged the UI 1.22× and cut its edges. `controls.js` pins it to `visualViewport.width`. Not reproduced since, so if the cut-off comes back, check `innerWidth` first.
+- `toggleSubtitlesOn()` only turns captions on. Off is `setOption('captions', 'track', {})`.
+- Loading a `#/watch?v=` link directly shows the account picker when the TV has an account. Choose "Watch as guest" or someone else's account is used.
 
 - Focus is on `YTLR-WATCH-DEFAULT` only when a video plays with no menu open. Our keys act only then (`bare`).
 - Pausing opens YouTube's controls and moves focus. `controls.js` hides them with CSS while our bar is in charge (`ours`).

@@ -21,6 +21,7 @@ import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /**
  * YouTube's TV page in a WebView, with a transparent Flutter view on top for the control bar, loading and
@@ -36,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private var failed = false
     private var loaded = false
     private var shows = 0
+    private var menu = false   // the gear menu is open: it takes the arrow keys
 
     private val flutter: View get() = findViewById(FLUTTER_VIEW_ID)
 
@@ -46,8 +48,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "bravetube")
         channel.setMethodCallHandler { call, result ->
-            // Flutter faded out. Ignore it if something was shown again in the meantime.
-            if (call.method == "hidden" && call.arguments == shows) flutter.visibility = View.INVISIBLE
+            when (call.method) {
+                // Flutter faded out. Ignore it if something was shown again in the meantime.
+                "hidden" -> if (call.arguments == shows) flutter.visibility = View.INVISIBLE
+                "closed" -> menu = false
+                "apply" -> {
+                    val kind = call.argument<String>("kind")
+                    val id = call.argument<String>("id")
+                    page("apply(${JSONObject.quote(kind)}, ${JSONObject.quote(id)})")
+                }
+            }
             result.success(null)
         }
     }
@@ -84,9 +94,10 @@ class MainActivity : FlutterActivity() {
         web.requestFocus()
     }
 
-    private fun show(screen: String) {
+    private fun show(screen: String, extra: Map<String, Any> = emptyMap()) {
+        if (screen != "menu") menu = false
         flutter.visibility = View.VISIBLE
-        channel.invokeMethod(screen, mapOf("id" to ++shows) + state.keys().asSequence().associateWith { state.get(it) })
+        channel.invokeMethod(screen, mapOf("id" to ++shows) + state.keys().asSequence().associateWith { state.get(it) } + extra)
     }
 
     private fun onState(new: JSONObject) {
@@ -104,6 +115,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun page(command: String) = web.evaluateJavascript("globalThis.__bravetube?.$command", null)
+
+    private fun openMenu() {
+        web.evaluateJavascript("globalThis.__bravetube?.settings?.() ?? ''") { raw ->
+            val sections = (JSONTokener(raw).nextValue() as? String).orEmpty()
+            if (sections.isEmpty() || failed || !loaded) return@evaluateJavascript
+            menu = true
+            show("menu", mapOf("sections" to sections))
+        }
+    }
 
     private fun toggle() { page("toggle()"); show("bar") }
 
@@ -137,6 +157,22 @@ class MainActivity : FlutterActivity() {
             else if (first && failed && (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER)) load()
             return key != KeyEvent.KEYCODE_VOLUME_UP && key != KeyEvent.KEYCODE_VOLUME_DOWN && key != KeyEvent.KEYCODE_VOLUME_MUTE
         }
+        if (menu) {
+            val name = when (key) {
+                KeyEvent.KEYCODE_DPAD_UP -> "up"
+                KeyEvent.KEYCODE_DPAD_DOWN -> "down"
+                KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+                KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "ok"
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> "back"
+                else -> null
+            }
+            if (name != null) {
+                if (down) channel.invokeMethod("key", name)
+                return true
+            }
+            return web.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)   // volume and the like
+        }
         val watching = state.optBoolean("watching")
         val playing = state.optBoolean("playing")
         val ours = state.optBoolean("ours")
@@ -145,6 +181,7 @@ class MainActivity : FlutterActivity() {
             KeyEvent.KEYCODE_MEDIA_PLAY -> { if (first && !playing) toggle(); return true }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (first && playing) toggle(); return true }
             KeyEvent.KEYCODE_MEDIA_STOP -> { if (first) stop(); return true }
+            KeyEvent.KEYCODE_MENU -> { if (first) openMenu(); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) seek(1, event); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) seek(-1, event); return true }
         }
@@ -152,7 +189,9 @@ class MainActivity : FlutterActivity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (first) toggle(); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) seek(1, event); return true }
             KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) seek(-1, event); return true }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (ours) {
+            // Down is the gear. Up hands over to YouTube's own controls (like, subscribe, related videos).
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (first) openMenu(); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> if (ours) {
                 // YouTube's controls are already open behind our bar: just reveal them.
                 if (first) page("menu()")
                 return true
@@ -164,6 +203,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
+        menu = false
         page("pause()")
         web.onPause()
         CookieManager.getInstance().flush()

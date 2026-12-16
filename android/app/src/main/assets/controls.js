@@ -2,6 +2,18 @@
 // `bravetube.postMessage` and offers it a few commands (__bravetube).
 // Leaving a video is done with YouTube's own Back key instead: its app ignores history.back().
 (() => {
+  // YouTube sizes its whole interface from innerWidth. On the TV that value sometimes drifts from the real
+  // width (1175 for 960 was seen), which blows the interface up and pushes its edges off screen.
+  const real = (inner, size) => {
+    const own = Object.getOwnPropertyDescriptor(window, inner);
+    Object.defineProperty(window, inner, {
+      configurable: true,
+      get: () => window.visualViewport?.[size] || own?.get?.call(window) || own?.value,
+    });
+  };
+  real('innerWidth', 'width');
+  real('innerHeight', 'height');
+
   const video = () => document.querySelector('video');
   const player = () => document.querySelector('.html5-video-player');
   const watching = () => location.hash.startsWith('#/watch');
@@ -53,7 +65,63 @@
       report();
     },
     pause() { video()?.pause(); },
+
+    // The gear menu: what the player offers and what it is set to, as JSON ('' when there is no player).
+    settings() {
+      const p = player();
+      if (!p?.getAvailableQualityData) return '';
+      const sections = {};
+      const levels = p.getAvailableQualityData().filter((q) => q.isPlayable);
+      if (levels.length) {
+        sections.quality = {
+          current: p.getUserPlaybackQualityPreference?.() || 'auto',
+          options: [{ id: 'auto', label: 'Auto' }, ...levels.map((q) => ({ id: q.quality, label: q.qualityLabel }))],
+        };
+      }
+      const rates = p.getAvailablePlaybackRates?.() ?? [];
+      if (rates.length) {
+        sections.speed = {
+          current: String(p.getPlaybackRate()),
+          options: rates.map((r) => ({ id: String(r), label: r === 1 ? 'Normal' : `${r}×` })),
+        };
+      }
+      const tracks = p.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+      if (tracks.length) {
+        const on = p.isSubtitlesOn?.();
+        const now = on && p.getOption?.('captions', 'track')?.languageCode;
+        sections.captions = {
+          current: now ? captionId(tracks.find((t) => t.languageCode === now && !t.kind) ?? tracks.find((t) => t.languageCode === now)) : 'off',
+          options: [{ id: 'off', label: 'Off' }, ...tracks.map((t) => ({
+            id: captionId(t),
+            label: t.name?.simpleText ?? t.name?.runs?.map((r) => r.text).join('') ?? t.languageCode,
+          }))],
+        };
+      }
+      return JSON.stringify(sections);
+    },
+
+    // Applies one choice from the gear menu.
+    apply(kind, id) {
+      const p = player();
+      if (!p) return;
+      if (kind === 'quality') {
+        if (id === 'auto') p.setPlaybackQualityRange('auto', 'auto'); else p.setPlaybackQualityRange(id, id);
+      } else if (kind === 'speed') {
+        p.setPlaybackRate(Number(id));
+      } else if (kind === 'captions') {
+        const on = p.isSubtitlesOn?.();
+        if (id === 'off') {
+          if (on) p.setOption('captions', 'track', {}); // toggleSubtitlesOn() only ever turns them on
+          return;
+        }
+        if (!on) p.toggleSubtitlesOn();
+        const [languageCode, kindOfTrack] = id.split('|');
+        p.setOption('captions', 'track', kindOfTrack ? { languageCode, kind: kindOfTrack } : { languageCode });
+      }
+    },
   };
+
+  const captionId = (t) => (t.kind ? `${t.languageCode}|${t.kind}` : t.languageCode);
 
   // "Exit": browsers ignore close() from a page they did not open, so the app does it.
   window.close = () => bravetube.postMessage('{"close":true}');

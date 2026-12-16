@@ -6,8 +6,11 @@ YouTube on Android TV without ads. Runs YouTube's own TV page (`youtube.com/tv`)
 |---|---|
 | OK | Play / pause |
 | Left, Right | −10 s, +10 s; bigger steps when held |
+| Down (or Menu) | Gear menu: quality, speed, captions |
+| Up | YouTube's own controls: like, subscribe, related videos |
 | Back | Stop, back to browsing |
-| Up, Down | YouTube's own menu: quality, subtitles, related videos |
+
+In the gear menu: Up/Down move, OK or Right choose, Left or Back go back; it closes by itself after 15 s.
 
 Play, pause, stop, rewind and fast-forward keys work too, on remotes that have them. Everywhere else the remote controls YouTube's page directly.
 
