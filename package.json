@@ -1,0 +1,10 @@
+{
+  "name": "bravetube",
+  "appName": "BraveTube",
+  "version": "0.6.0",
+  "description": "YouTube's TV page without ads",
+  "packageType": "mods",
+  "websiteURL": "https://www.youtube.com/tv",
+  "main": "android/app/src/main/assets/shields.js",
+  "keys": ["MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "MediaFastForward", "MediaRewind"]
+}
