@@ -20,7 +20,8 @@
       }
     } else if (node !== null && typeof node === 'object') {
       Object.keys(node).forEach((key) => {
-        if (AD_FIELDS.includes(key) || AD_ITEMS.includes(key)) delete node[key];
+        if (AD_ITEMS.includes(key)) delete node[key];
+        else if (AD_FIELDS.includes(key)) node[key] = Array.isArray(node[key]) ? [] : false; // deleted, the player waits forever on old Samsungs
         else prune(node[key]);
       });
     }

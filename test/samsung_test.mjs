@@ -18,8 +18,8 @@ const mod = readFileSync(path.join(root, pkg.main), 'utf8');
 const filter = !process.argv.includes('--without-filter');
 const manual = process.argv.includes('--manual');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-// A 2020 Samsung TV: Tizen 5.5, Chrome 69 engine.
-const UA = 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 5.5) AppleWebKit/537.36 (KHTML, like Gecko) 69.0.3497.106.1/5.5 TV Safari/537.36';
+// The Samsung UN55RU7100 (2019): Tizen 5.0, Chromium 63 engine. Only the user agent: the engine is this Chrome.
+const UA = process.env.UA || 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/5.0 TV Safari/537.36';
 const VIDEO = 'nIHyr_fp_yI'; // opened with a 20 s ad without the filter (2026-12-16)
 // Samsung remote key codes.
 const KEY = { Right: 39, Down: 40, Enter: 13, Return: 10009, MediaPlayPause: 10252, MediaRewind: 412, MediaFastForward: 417 };

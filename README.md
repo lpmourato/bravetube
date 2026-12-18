@@ -22,14 +22,21 @@ Remote keys checked with `adb shell input keyevent`: arrows, OK (both `DPAD_CENT
 
 Samsung TVs run Tizen, not Android, so the APK cannot be installed. Instead [TizenBrew](https://github.com/reisxd/TizenBrew) opens YouTube's TV page and injects the same ad filter (`shields.js`, named in `package.json`). It needs Tizen 3.0 or newer (2017+).
 
-1. On the TV: open **Apps**, type `12345` with the remote, switch **Developer mode** on, enter this computer's IP as **Host PC IP**, then restart the TV.
-2. Install TizenBrew with [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest) on the computer (**Install TizenBrew**). Tizen 7 and newer ask for a Samsung account to create a certificate. On Tizen 8 and newer (2024+) the install may fail.
-3. On the TV, in TizenBrew: **Module Manager** → **Add GitHub module** → `lpmourato/bravetube`.
-4. Start **BraveTube** from TizenBrew's list.
+Checked model: **UN55RU7100** (2019, Tizen 5.0, firmware T-MSLUABC-1510.0), in the Mac test below; not yet on the TV itself.
 
-TizenBrew loads the module from GitHub's `main` branch through jsDelivr each time it starts, so a pushed change reaches the TV with no reinstall (jsDelivr may cache it up to 12 hours). AV1 is not hidden on Samsung: the freeze was seen only on the TCL's decoder.
+1. **Developer mode.** On the TV: open **Apps**, type `12345` with the remote, switch **Developer mode** on, enter the Mac's IP as **Host PC IP** (`ipconfig getifaddr en0` shows it), OK, then restart the TV. The TV and the Mac must be on the same network.
+2. **Install TizenBrew** from the Mac with [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest): `TizenBrewInstaller-macos-arm64` (or `-x64` on Intel Macs). It is not signed, so start it from Terminal:
+   ```sh
+   cd ~/Downloads && chmod +x TizenBrewInstaller-macos-arm64 && xattr -d com.apple.quarantine TizenBrewInstaller-macos-arm64; ./TizenBrewInstaller-macos-arm64
+   ```
+   Connect it to the TV (it may ask for the TV's IP: TV **Settings** → **General** → **Network** → **Network Status**), then **Install TizenBrew**. Tizen 7 and newer (2023+) ask for a Samsung account to create a certificate; on Tizen 8 and newer (2024+) the install may fail.
+3. **Hand Developer mode to TizenBrew.** Back on the TV, in **Apps** → `12345`, change **Host PC IP** to `127.0.0.1`, then hold the remote's power button until the Samsung logo appears. Without this TizenBrew says it "could not connect to the SDB Daemon".
+4. **Add BraveTube.** Open TizenBrew: **Module Manager** → **Add GitHub module** → `lpmourato/bravetube@v0.7` (the latest release tag).
+5. Start **BraveTube** from TizenBrew's list.
 
-To try it without a Samsung TV, `node test/samsung_test.mjs` runs it on a Mac the way the TV does: Google Chrome posing as a Samsung TV, loaded the way TizenBrew loads it. It plays a video, fails if an ad appears, and presses Samsung's Play/Pause and Return keys. `--without-filter` runs the same without the filter and passes only if an ad shows.
+TizenBrew fetches the module through jsDelivr each time it starts. A release tag such as `@v0.7` is served at once and never changes; for a newer release, add the module again with the new tag. Plain `lpmourato/bravetube` follows `main` instead, but jsDelivr may serve the previous version for up to 12 hours after a push. AV1 is not hidden on Samsung: the freeze was seen only on the TCL's decoder.
+
+To try it without a Samsung TV, `node test/samsung_test.mjs` runs it on a Mac the way the TV does: Google Chrome posing as the UN55RU7100 (its user agent; the engine stays the Mac's Chrome), loaded the way TizenBrew loads it. `UA='…' node test/samsung_test.mjs` poses as another TV. It plays a video, fails if an ad appears, and presses Samsung's Play/Pause and Return keys. `--without-filter` runs the same without the filter and passes only if an ad shows.
 
 To use it yourself, `node test/samsung_test.mjs --manual` opens that Chrome in a window, and the keyboard is the remote:
 
