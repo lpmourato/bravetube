@@ -7,6 +7,7 @@ YouTube client for Android TV, mainly the TCL 43P635. Goals are in `original-pla
 | File | Role |
 |---|---|
 | `android/app/src/main/assets/shields.js` | Ad filter: patches `JSON.parse` and `Response.json` before YouTube's scripts run |
+| `android/app/src/main/assets/codecs.js` | Hides AV1, and VP9 without a hardware decoder, from YouTube (`BLOCKED` is filled in by `MainActivity`) |
 | `android/app/src/main/assets/controls.js` | Reports playback to the app; reports `loaded`/`watching`/`playing` |
 | `android/.../MainActivity.kt` | WebView, all remote keys, errors, exit |
 | `lib/main.dart` | Loading and error screens only. Never gets keys |
@@ -18,6 +19,7 @@ YouTube client for Android TV, mainly the TCL 43P635. Goals are in `original-pla
 - **The user agent must not contain `; wv` or `Version/4.0`.**
 
 - **No own player controls.** Tried a Flutter control bar and gear menu (0.1–0.3), dropped in 0.4: YouTube's own Up/Down/Left/Right already do it, and every key goes to the page untouched except Back (sent as Escape).
+- **AV1 is never used** (0.5). On the TCL, AV1 video (YouTube's choice for much 2D animation) froze at 0 frames or stuttered while audio played, though the TV lists a Realtek AV1 decoder; the same video in VP9 played 1080p with 0 dropped frames (checked 2026-12-18 on `nIHyr_fp_yI`). VP9 is also hidden when no hardware decoder exists. Hidden from `MediaSource.isTypeSupported`, `canPlayType` and `mediaCapabilities.decodingInfo`. Hardware is judged by decoder name, as Chrome does: the TCL flags its Realtek decoder software-only (attributes `0xa`), and trusting `isHardwareAccelerated` hid VP9 too, after which nothing played. To check a video: codec in `getStatsForNerds()`, dropped frames in `getVideoPlaybackQuality()`.
 - **Accent is teal, never orange or red** (YouTube's own colors). It is `_accent` in `lib/main.dart` and the gradient in the icon and banner.
 
 ## How YouTube's TV page behaves (checked 2026-12-16)

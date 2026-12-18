@@ -2,6 +2,8 @@ package com.mourato.bravetube
 
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -70,12 +72,30 @@ class MainActivity : FlutterActivity() {
         WebViewCompat.addWebMessageListener(web, "bravetube", youtube) { _, message, _, isMainFrame, _ ->
             if (isMainFrame) onState(JSONObject(message.data ?: "{}"))
         }
-        for (script in listOf("shields.js", "controls.js")) {
+        val blocked = blockedCodecs()
+        for (script in listOf("shields.js", "controls.js", "codecs.js")) {
             val code = assets.open(script).bufferedReader().use { it.readText() }
-            WebViewCompat.addDocumentStartJavaScript(web, code, youtube)
+            WebViewCompat.addDocumentStartJavaScript(web, code.replace("BLOCKED", blocked), youtube)
         }
         findViewById<ViewGroup>(android.R.id.content).addView(web, 0)
         load()
+    }
+
+    /**
+     * A JS regex of the video codecs YouTube must not use: always AV1, and VP9 without a hardware decoder.
+     * The TCL 43P635 has a hardware AV1 decoder, yet AV1 video froze on it (0 frames) or stuttered, while
+     * the same video in VP9 played with no dropped frames.
+     */
+    private fun blockedCodecs(): String {
+        val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder && hardware(it) }
+        val vp9 = decoders.any { d -> d.supportedTypes.any { it.equals("video/x-vnd.on2.vp9", true) } }
+        return if (vp9) "/av01/i" else "/av01|vp0?9/i"
+    }
+
+    /** By name, as Chrome does: some TVs flag their own chip as software-only (TCL 43P635's Realtek decoder). */
+    private fun hardware(codec: MediaCodecInfo): Boolean {
+        val name = codec.name.lowercase()
+        return SOFTWARE.none { name.startsWith(it) }
     }
 
     private fun load() {
@@ -169,5 +189,8 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val HOME = "https://www.youtube.com/tv"
+        /** Video codecs YouTube may choose, by Android MIME type, with how they appear in a web codec string. */
+        val SOFTWARE = listOf("omx.google.", "c2.android.", "c2.google.", "omx.ffmpeg.")
+        val CODECS = mapOf("video/av01" to "av01", "video/x-vnd.on2.vp9" to "vp0?9")
     }
 }
